@@ -63,6 +63,21 @@ jobs:
           [ "$(curl -s -o /dev/null -w '%{http_code}' -d "token=$t2" --data-urlencode "altcha=$p1" -d 'message=Hej fran CI' -d website=example.se http://localhost:8080/gastbok.php)" = 303 ]
           curl -s -d "token=$t3" --data-urlencode "altcha=$p2" -d 'message=Igen samma dag' http://localhost:8080/gastbok.php | grep -q 'redan skrivit i gästboken idag'
           curl -s http://localhost:8080/ | grep -q '"https://tredagens.se/static/img/bg3-16x9.JPG"'
+          # Händelser: in the menu, an event with an image gets article OG tags and a
+          # 1200x630 share image, old slugs redirect, the sitemap lists it, and the
+          # upload folder never runs PHP.
+          curl -s http://localhost:8080/ | grep -q 'href="/handelser/"'
+          for p in /handelser/ /handelser/arkiv; do [ "$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:8080$p")" = 200 ]; done
+          docker exec smoke php -r 'require "/var/www/html/lib/events.php"; $db = events_db(); $id = events_save($db, null, ["title" => "CI-spelning", "body" => "Hej fran CI", "event_date" => "2026-01-02"], "publicerad"); $im = imagecreatetruecolor(800, 600); imagejpeg($im, "/tmp/ci.jpg"); events_add_image($db, $id, "/tmp/ci.jpg");'
+          page=$(curl -s http://localhost:8080/handelser/1-ci-spelning)
+          echo "$page" | grep -q '<meta property="og:type" content="article">'
+          echo "$page" | grep -q '<meta property="og:image:width" content="1200">'
+          og=$(echo "$page" | grep -o 'https://tredagens.se/uploads/handelser/[0-9a-f]*-og\.jpg' | head -1 | sed 's|https://tredagens.se||')
+          [ "$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "http://localhost:8080$og")" = "200 image/jpeg" ]
+          [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/handelser/1-gammal-rubrik)" = 301 ]
+          curl -s http://localhost:8080/sitemap.xml | grep -q '<loc>https://tredagens.se/handelser/1-ci-spelning</loc>'
+          docker exec smoke sh -c 'echo "<?php echo 6*7;" > /var/www/data/uploads/handelser/x.php'
+          [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/uploads/handelser/x.php)" = 403 ]
 
       - name: Container logs
         if: always()

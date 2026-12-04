@@ -5,22 +5,14 @@
 // random per day and old salts are deleted, so visitors can be counted per day
 // but can't be followed across days, and no IP addresses are stored.
 
-const STATS_TZ = 'Europe/Stockholm';
+require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/site.php';
+
+const STATS_TZ = SITE_TZ;
 
 function stats_db(): PDO {
     static $db = null;
-    if ($db !== null) {
-        return $db;
-    }
-    $path = getenv('STATS_DB_PATH') ?: '/var/www/data/stats.db';
-    $db = new PDO('sqlite:' . $path, null, null, [
-        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-    ]);
-    $db->exec('PRAGMA busy_timeout = 2000');
-    $db->exec('PRAGMA journal_mode = WAL');
-    $db->exec('PRAGMA synchronous = NORMAL');
-    $db->exec('
+    return $db ??= db_open(getenv('STATS_DB_PATH') ?: '/var/www/data/stats.db', '
         CREATE TABLE IF NOT EXISTS pageviews (
             id       INTEGER PRIMARY KEY,
             ts       INTEGER NOT NULL,
@@ -39,11 +31,10 @@ function stats_db(): PDO {
             client  TEXT    NOT NULL
         );
     ');
-    return $db;
 }
 
 function stats_today(): string {
-    return (new DateTimeImmutable('now', new DateTimeZone(STATS_TZ)))->format('Y-m-d');
+    return sv_today();
 }
 
 function stats_daily_salt(PDO $db, string $day): string {

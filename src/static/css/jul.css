@@ -76,7 +76,7 @@ header nav li a.active {
 }
 
 /* ---------- Hamburgermeny: polkagris ---------- */
-@media (max-width: 640px) {
+@media (max-width: 760px) {
     .nav-toggle span {
         background: repeating-linear-gradient(
             135deg,

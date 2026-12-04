@@ -198,8 +198,8 @@ header nav li a.active {
     }
 }
 
-/* Mobile nav — hamburger */
-@media (max-width: 640px) {
+/* Mobile nav — hamburger (six menu items need about 760px on one row) */
+@media (max-width: 760px) {
     .nav-toggle {
         display: flex;
         flex-direction: column;
@@ -499,7 +499,7 @@ a.gb-name {
 
 /* Desktop/tablet menu: always one row. The buttons share the row equally and
    shrink with the window instead of wrapping (phones use the hamburger menu). */
-@media (min-width: 641px) {
+@media (min-width: 761px) {
     header .header-wrapper {
         width: min(1240px, calc(100% - 2rem));
     }
@@ -525,5 +525,207 @@ a.gb-name {
         box-sizing: border-box;
         padding: 0.75rem clamp(0.4rem, 1vw, 1.25rem);
         white-space: nowrap;
+        font-size: clamp(0.95rem, 0.6vw + 0.6rem, 1.2rem);
+    }
+}
+
+/* Händelser (/handelser/) */
+.content .ev-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    margin-bottom: 0.75rem;
+    font-size: 0.9rem;
+}
+
+.ev-kicker {
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    opacity: 0.75;
+}
+
+.content .ev-top a,
+.content .ev-archive-link a,
+.content .ev-body a {
+    color: #ffd;
+}
+
+.ev-preview {
+    background: rgba(255, 220, 120, 0.18);
+    border: 1px dashed rgba(255, 230, 150, 0.7);
+    border-radius: 8px;
+    padding: 0.6rem 1rem;
+}
+
+.content .event h1 {
+    margin-bottom: 0.25rem;
+    overflow-wrap: anywhere;
+}
+
+.content .ev-date {
+    opacity: 0.8;
+    margin-bottom: 1.25rem;
+}
+
+.ev-cover {
+    margin: 0 0 1.5rem;
+}
+
+.ev-cover img {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 80vh;
+    object-fit: contain;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.3);
+}
+
+.ev-body {
+    font-size: 1.05rem;
+    overflow-wrap: anywhere;
+}
+
+.ev-gallery {
+    list-style: none;
+    padding: 0;
+    margin: 1.5rem 0 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(200px, 45%), 1fr));
+    gap: 0.75rem;
+}
+
+.ev-gallery a {
+    display: block;
+}
+
+.ev-gallery img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    border-radius: 8px;
+    transition: opacity 0.2s ease;
+}
+
+.ev-gallery a:hover img,
+.ev-gallery a:focus-visible img {
+    opacity: 0.85;
+}
+
+.ev-nav {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 2rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.ev-nav a {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    max-width: 48%;
+    color: #fff;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.ev-nav a span {
+    color: #ffd;
+    font-weight: 700;
+}
+
+.ev-nav a:hover,
+.ev-nav a:focus-visible {
+    text-decoration: underline;
+}
+
+.ev-nav .ev-newer {
+    margin-left: auto;
+    text-align: right;
+}
+
+.content .ev-archive-link {
+    margin: 1.5rem 0 0;
+}
+
+/* Händelsearkiv */
+.content .ev-year {
+    margin-top: 1.5rem;
+}
+
+.ev-archive {
+    list-style: none;
+    padding: 0;
+    margin: 0.5rem 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+}
+
+.ev-archive a {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.6rem;
+    border-radius: 10px;
+    color: #fff;
+    text-decoration: none;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.ev-archive a:hover,
+.ev-archive a:focus-visible {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 200, 0.5);
+}
+
+.ev-archive img,
+.ev-archive .ev-noimg {
+    width: 120px;
+    height: 80px;
+    flex: none;
+    object-fit: cover;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.08) url('/static/img/logo_96x96.png') center / 40px no-repeat;
+}
+
+.ev-archive-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-width: 0;
+}
+
+.ev-archive time {
+    font-size: 0.85rem;
+    opacity: 0.75;
+}
+
+.ev-archive-title {
+    font-weight: 700;
+    color: #ffd;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+    .ev-archive img,
+    .ev-archive .ev-noimg {
+        width: 84px;
+        height: 60px;
+    }
+
+    .ev-nav {
+        flex-direction: column;
+    }
+
+    .ev-nav a {
+        max-width: none;
     }
 }

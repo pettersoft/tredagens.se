@@ -72,18 +72,46 @@ och visas först när de godkänts på `/admin/gastbok.php`, med nyaste överst 
   skrift, samma text som tidigare, bara versaler eller ifyllt på under 8 sekunder). De väntar ändå
   på granskning. Inställningen sparas i `guestbook.db` och gäller direkt, utan omstart.
 
+## Händelser
+
+Nyheter med rubrik, datum, text och upp till 10 bilder skrivs på `/admin/handelser.php`. De sparas i
+`/var/www/data/events.db` och bilderna i `/var/www/data/uploads/handelser/` (samma volym).
+
+- `/handelser/` visar den senaste händelsen och `/handelser/arkiv` alla, grupperade per år. Arkivet är
+  länkat från händelsesidorna, inte från huvudmenyn.
+- Varje händelse har en kanonisk adress, `/handelser/{id}-{rubrik}`. Ändras rubriken skickas den gamla
+  adressen vidare (301) till den nya, så delade länkar fortsätter att fungera.
+- En händelse är ett **utkast** tills den publiceras. Utkast syns bara i admin och via
+  förhandsvisningslänken, som kan skickas till någon som ska läsa innan du publicerar.
+- Texten skrivs som vanlig text: en tom rad ger nytt stycke och `https://`-adresser blir länkar.
+- **Bilder** (JPEG, PNG eller WebP, högst 20 MB och 32 megapixel styck) görs om med GD till en stor
+  version (1600 px), en miniatyr (600 px) och en delningsbild på 1200×630. All EXIF-data, även
+  GPS-position, försvinner. Den första bilden är omslag. Bildmappen serveras av Apache utan PHP och
+  bara för filnamn som PHP själv har skapat.
+- **Open Graph:** händelsesidorna har `og:type=article`, rubrik, början av texten och omslagets
+  delningsbild, så att de ser bra ut när de delas på Facebook. Facebook sparar förhandsvisningen första
+  gången en adress delas. Har du ändrat rubrik eller bild efteråt, hämta om den med
+  [Sharing Debugger](https://developers.facebook.com/tools/debug/) ("Scrape Again").
+- `/sitemap.xml` genereras av `src/sitemap.php` och tar med alla publicerade händelser.
+
 Både kontaktformuläret och gästboken kräver `CONTACT_SECRET` i `.env` på servern. Den ska vara minst 32 tecken och kan skapas med:
 
 ```sh
 openssl rand -hex 32
 ```
 
-Backup av databaserna (byt `stats.db` mot `contact.db` för meddelandena):
+Backup av databaserna (byt `stats.db` mot `contact.db`, `guestbook.db` eller `events.db`):
 
 ```sh
 docker exec tredagens-web php -r '$d=new PDO("sqlite:/var/www/data/stats.db"); @unlink("/var/www/data/backup.db"); $d->exec("VACUUM INTO " . $d->quote("/var/www/data/backup.db"));'
 docker cp tredagens-web:/var/www/data/backup.db ./stats-backup.db
 docker exec tredagens-web rm /var/www/data/backup.db
+```
+
+Bilderna till händelserna kopieras som de är:
+
+```sh
+docker cp tredagens-web:/var/www/data/uploads ./uploads-backup
 ```
 
 ## Produktion

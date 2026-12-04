@@ -26,7 +26,8 @@ services:
     deploy:
       resources:
         limits:
-          memory: 256M
+          # Room for decoding one large photo (up to 32 MP) during upload.
+          memory: 384M
           cpus: "0.5"
     logging:
       driver: json-file

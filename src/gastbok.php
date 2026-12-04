@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/lib/guestbook.php';
+require_once __DIR__ . '/lib/form.php';
 
 $form = ['values' => array_fill_keys(GUESTBOOK_FIELDS, ''), 'errors' => []];
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
@@ -28,23 +29,10 @@ try {
     $auto = false;
 }
 
-function gb_value(array $form, string $field): string {
-    return htmlspecialchars($form['values'][$field] ?? '', ENT_QUOTES);
-}
-
-function gb_error(array $form, string $field): string {
-    $error = $form['errors'][$field] ?? null;
-    return $error ? '<p class="field-error" id="gb-' . $field . '-error">' . htmlspecialchars($error) . '</p>' : '';
-}
-
-function gb_attrs(array $form, string $field): string {
-    return isset($form['errors'][$field]) ? ' aria-invalid="true" aria-describedby="gb-' . $field . '-error"' : '';
-}
-
 $current_page = 'gastbok';
 $page_title = 'Gästbok | Tre Dagens';
 $meta_description = 'Skriv en hälsning i Tre Dagens gästbok – trubadurduo och coverband i Hudiksvall.';
-$meta_url = 'https://tredagens.se/gastbok.php' . ($page > 1 ? '?sida=' . $page : '');
+$canonical_path = '/gastbok.php' . ($page > 1 ? '?sida=' . $page : '');
 require_once __DIR__ . '/template/template_top.php';
 ?>
 <section class="page bg1">
@@ -79,7 +67,7 @@ require_once __DIR__ . '/template/template_top.php';
                     <?php else: ?>
                         <span class="gb-name<?= $name === '' ? ' gb-anon' : '' ?>"><?= $label ?></span>
                     <?php endif; ?>
-                    <time datetime="<?= date('c', (int) $e['created_at']) ?>"><?= htmlspecialchars(guestbook_date((int) $e['created_at'])) ?></time>
+                    <time datetime="<?= sv_iso((int) $e['created_at']) ?>"><?= htmlspecialchars(sv_date((int) $e['created_at'])) ?></time>
                 </div>
                 <p class="gb-message"><?= nl2br(htmlspecialchars($e['message'])) ?></p>
             </li>
@@ -99,42 +87,31 @@ require_once __DIR__ . '/template/template_top.php';
             <p class="form-success" role="status">Tack! Ditt inlägg visas när det har godkänts.</p>
         <?php else: ?>
         <form class="contact-form" method="post" action="/gastbok.php#skriv">
-            <?php if (isset($form['errors']['form'])): ?>
-                <p class="form-error" role="alert"><?= htmlspecialchars($form['errors']['form']) ?></p>
-            <?php elseif ($form['errors']): ?>
-                <p class="form-error" role="alert">Kontrollera fälten nedan.</p>
-            <?php endif; ?>
+            <?= form_error_summary($form) ?>
 
-            <input type="hidden" name="token" value="<?= htmlspecialchars(guestbook_form_token()) ?>">
-            <div class="hp" aria-hidden="true">
-                <label for="<?= GUESTBOOK_HONEYPOT ?>">Lämna tomt</label>
-                <input id="<?= GUESTBOOK_HONEYPOT ?>" name="<?= GUESTBOOK_HONEYPOT ?>" type="text" tabindex="-1" autocomplete="off">
-            </div>
+            <?= form_antispam_fields(guestbook_form_token(), GUESTBOOK_HONEYPOT) ?>
 
             <div class="form-row">
                 <div class="form-field">
                     <label for="gb-name">Namn <span class="optional">(frivilligt, annars Anonym)</span></label>
                     <input id="gb-name" name="name" type="text" maxlength="50" autocomplete="nickname"
-                           value="<?= gb_value($form, 'name') ?>"<?= gb_attrs($form, 'name') ?>>
-                    <?= gb_error($form, 'name') ?>
+                           value="<?= form_value($form, 'name') ?>"<?= form_attrs($form, 'name', 'gb-') ?>>
+                    <?= form_error($form, 'name', 'gb-') ?>
                 </div>
                 <div class="form-field">
                     <label for="gb-website">Hemsida <span class="optional">(frivilligt)</span></label>
                     <input id="gb-website" name="website" type="text" inputmode="url" maxlength="200" autocomplete="url"
-                           placeholder="https://" value="<?= gb_value($form, 'website') ?>"<?= gb_attrs($form, 'website') ?>>
-                    <?= gb_error($form, 'website') ?>
+                           placeholder="https://" value="<?= form_value($form, 'website') ?>"<?= form_attrs($form, 'website', 'gb-') ?>>
+                    <?= form_error($form, 'website', 'gb-') ?>
                 </div>
             </div>
             <div class="form-field">
                 <label for="gb-message">Meddelande</label>
-                <textarea id="gb-message" name="message" rows="5" maxlength="1000" required<?= gb_attrs($form, 'message') ?>><?= gb_value($form, 'message') ?></textarea>
-                <?= gb_error($form, 'message') ?>
+                <textarea id="gb-message" name="message" rows="5" maxlength="1000" required<?= form_attrs($form, 'message', 'gb-') ?>><?= form_value($form, 'message') ?></textarea>
+                <?= form_error($form, 'message', 'gb-') ?>
             </div>
 
-            <div class="form-field">
-                <altcha-widget challenge="/altcha-challenge.php" auto="onfocus" language="sv" name="altcha"></altcha-widget>
-                <?= gb_error($form, 'captcha') ?>
-            </div>
+            <?= form_altcha($form, 'gb-') ?>
 
             <p class="form-privacy"><?= $auto
                     ? 'Inlägg visas offentligt, och vi tar bort inlägg som inte hör hemma här.'
@@ -142,8 +119,7 @@ require_once __DIR__ . '/template/template_top.php';
                 kunna läsa. Vill du att ett inlägg tas bort, mejla oss. Man kan skriva ett inlägg per dag.</p>
             <button type="submit">Skicka</button>
         </form>
-        <script type="module" src="/static/js/altcha-3.5.0-sv.js"></script>
-        <script type="module" src="/static/js/altcha-3.5.0.min.js"></script>
+        <?= form_altcha_scripts() ?>
         <?php endif; ?>
     </div>
 </section>

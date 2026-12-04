@@ -3,7 +3,7 @@
 // approved them. One post per client (hashed IP) and calendar day.
 
 require_once __DIR__ . '/antispam.php';
-require_once __DIR__ . '/stats.php';
+require_once __DIR__ . '/site.php';
 
 const GUESTBOOK_FORM = 'guestbook';
 const GUESTBOOK_STATUSES = ['väntar', 'godkänd', 'avvisad'];
@@ -14,7 +14,7 @@ const GUESTBOOK_PER_PAGE = 10;
 
 function guestbook_db(): PDO {
     static $db = null;
-    return $db ??= antispam_open_db(getenv('GUESTBOOK_DB_PATH') ?: '/var/www/data/guestbook.db', "
+    return $db ??= db_open(getenv('GUESTBOOK_DB_PATH') ?: '/var/www/data/guestbook.db', ANTISPAM_SCHEMA . "
         CREATE TABLE IF NOT EXISTS guestbook_entries (
             id         INTEGER PRIMARY KEY,
             created_at INTEGER NOT NULL,
@@ -82,7 +82,7 @@ function guestbook_normalize_url(string $url): ?string {
 function guestbook_validate(array $input): array {
     $v = [];
     foreach (GUESTBOOK_FIELDS as $field) {
-        $v[$field] = antispam_clean($input[$field] ?? '', $field === 'message');
+        $v[$field] = text_clean($input[$field] ?? '', $field === 'message');
     }
     $errors = [];
 
@@ -112,18 +112,18 @@ function guestbook_validate(array $input): array {
 
 function guestbook_log_event(PDO $db, string $client, string $kind): void {
     $db->prepare('INSERT INTO guestbook_events (ts, day, client, kind) VALUES (?, ?, ?, ?)')
-        ->execute([time(), stats_today(), $client, $kind]);
+        ->execute([time(), sv_today(), $client, $kind]);
 }
 
 function guestbook_posted_today(PDO $db, string $client): bool {
     $q = $db->prepare("SELECT COUNT(*) FROM guestbook_events WHERE kind = 'saved' AND day = ? AND client = ?");
-    $q->execute([stats_today(), $client]);
+    $q->execute([sv_today(), $client]);
     return (int) $q->fetchColumn() > 0;
 }
 
 function guestbook_over_global_limit(PDO $db): bool {
     $q = $db->prepare("SELECT COUNT(*) FROM guestbook_events WHERE kind = 'saved' AND day = ?");
-    $q->execute([stats_today()]);
+    $q->execute([sv_today()]);
     return (int) $q->fetchColumn() >= GUESTBOOK_GLOBAL_DAILY_LIMIT;
 }
 
@@ -249,11 +249,4 @@ function guestbook_pending_count(): int {
     } catch (Throwable $e) {
         return 0;
     }
-}
-
-function guestbook_date(int $ts): string {
-    static $months = ['januari', 'februari', 'mars', 'april', 'maj', 'juni', 'juli',
-                      'augusti', 'september', 'oktober', 'november', 'december'];
-    $dt = (new DateTimeImmutable('@' . $ts))->setTimezone(new DateTimeZone(STATS_TZ));
-    return $dt->format('j') . ' ' . $months[(int) $dt->format('n') - 1] . ' ' . $dt->format('Y');
 }

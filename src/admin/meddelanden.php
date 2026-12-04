@@ -64,64 +64,28 @@ try {
     $blocked = [];
 }
 
-$blocked_labels = [
-    'blocked:honeypot' => 'honeypot',
-    'blocked:captcha' => 'captcha',
-    'blocked:replay' => 'återanvänd captcha',
-    'blocked:token' => 'ogiltigt formulär',
-    'blocked:fast' => 'för snabbt',
-    'blocked:rate' => 'för många inskick',
-];
-$tz = new DateTimeZone(STATS_TZ);
-$months = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
 $actions = ['äkta' => 'Äkta', 'hanterad' => 'Hanterad', 'spam' => 'Spam', 'ny' => 'Ej granskad'];
-
-function status_button(string $self, array $m, string $status, string $label): string {
-    if ($m['status'] === $status) {
-        return '';
-    }
-    return '<form method="post" action="' . h($self) . '">'
-        . '<input type="hidden" name="csrf" value="' . h(auth_csrf_token()) . '">'
-        . '<input type="hidden" name="action" value="status">'
-        . '<input type="hidden" name="id" value="' . (int) $m['id'] . '">'
-        . '<input type="hidden" name="status" value="' . h($status) . '">'
-        . '<button type="submit">' . h($label) . '</button></form>';
-}
 
 admin_page_start('Meddelanden', 'messages');
 ?>
     <?php if ($error): ?><p class="error"><?= h($error) ?></p><?php endif; ?>
 
-    <nav class="ranges" aria-label="Filter">
-        <?php foreach ($filters as $key => $f):
-            $n = array_sum(array_intersect_key($counts, array_flip($f['statuses'])));
-        ?>
-            <a href="?visa=<?= h(rawurlencode($key)) ?>"<?= $key === $filter ? ' class="active" aria-current="page"' : '' ?>><?= h($f['label']) ?><span class="count"><?= $n ?></span></a>
-        <?php endforeach; ?>
-    </nav>
-
-    <?php if ($blocked): ?>
-        <p class="blocked">Blockerade inskick senaste 7 dagarna:
-            <?= h(implode(', ', array_map(fn($k, $n) => ($blocked_labels[$k] ?? $k) . ' ' . $n, array_keys($blocked), $blocked))) ?>
-        </p>
-    <?php endif; ?>
+    <?= admin_filter_nav($filters, $counts, $filter) ?>
+    <?= admin_blocked_summary($blocked, ['blocked:rate' => 'för många inskick']) ?>
 
     <?php if (!$messages): ?>
         <div class="card"><p class="empty">Inga meddelanden här.</p></div>
     <?php endif; ?>
 
     <div class="messages">
-    <?php foreach ($messages as $m):
-        $dt = (new DateTimeImmutable('@' . $m['created_at']))->setTimezone($tz);
-        $when = $dt->format('j') . ' ' . $months[(int) $dt->format('n') - 1] . ' ' . $dt->format('Y H:i');
-    ?>
+    <?php foreach ($messages as $m): ?>
         <article class="card">
             <div class="msg-head">
                 <div class="who">
                     <?= h($m['name']) ?><?php if ($m['company']): ?> <span class="company">· <?= h($m['company']) ?></span><?php endif; ?>
                     <span class="status status-<?= h($m['status']) ?>"><?= h($m['status']) ?></span>
                 </div>
-                <time datetime="<?= h($dt->format('c')) ?>"><?= h($when) ?></time>
+                <?= admin_time((int) $m['created_at']) ?>
             </div>
             <div class="msg-contact">
                 <a href="tel:<?= h($m['phone']) ?>"><?= h($m['phone']) ?></a>
@@ -131,17 +95,13 @@ admin_page_start('Meddelanden', 'messages');
             <p class="msg-body"><?= h($m['message']) ?></p>
             <div class="msg-actions">
                 <?php foreach ($actions as $status => $label) {
-                    if (!($status === 'ny' && !in_array($m['status'], ['spam', 'hanterad', 'äkta'], true))) {
-                        echo status_button($self, $m, $status, $label);
+                    // "Ej granskad" only undoes a decision; it isn't offered for new messages.
+                    if ($status !== $m['status'] && ($status !== 'ny' || in_array($m['status'], ['spam', 'hanterad', 'äkta'], true))) {
+                        echo admin_post_button($self, 'status', ['id' => $m['id'], 'status' => $status], $label);
                     }
                 } ?>
                 <span class="spacer"></span>
-                <form method="post" action="<?= h($self) ?>" onsubmit="return confirm('Radera meddelandet permanent?')">
-                    <input type="hidden" name="csrf" value="<?= h(auth_csrf_token()) ?>">
-                    <input type="hidden" name="action" value="delete">
-                    <input type="hidden" name="id" value="<?= (int) $m['id'] ?>">
-                    <button class="danger" type="submit">Radera</button>
-                </form>
+                <?= admin_post_button($self, 'delete', ['id' => $m['id']], 'Radera', 'danger', 'Radera meddelandet permanent?') ?>
             </div>
         </article>
     <?php endforeach; ?>

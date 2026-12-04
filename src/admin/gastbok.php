@@ -66,27 +66,7 @@ try {
     $auto = null;
 }
 
-$blocked_labels = [
-    'blocked:honeypot' => 'honeypot',
-    'blocked:captcha' => 'captcha',
-    'blocked:replay' => 'återanvänd captcha',
-    'blocked:token' => 'ogiltigt formulär',
-    'blocked:fast' => 'för snabbt',
-    'blocked:daily' => 'redan skrivit idag',
-    'blocked:rate' => 'dagstaket nått',
-];
-$tz = new DateTimeZone(STATS_TZ);
-$months = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
 $actions = ['godkänd' => 'Godkänn', 'avvisad' => 'Avvisa', 'väntar' => 'Ångra'];
-
-function gb_status_button(string $self, array $e, string $status, string $label): string {
-    return '<form method="post" action="' . h($self) . '">'
-        . '<input type="hidden" name="csrf" value="' . h(auth_csrf_token()) . '">'
-        . '<input type="hidden" name="action" value="status">'
-        . '<input type="hidden" name="id" value="' . (int) $e['id'] . '">'
-        . '<input type="hidden" name="status" value="' . h($status) . '">'
-        . '<button type="submit"' . ($status === 'godkänd' ? ' class="primary"' : '') . '>' . h($label) . '</button></form>';
-}
 
 admin_page_start('Gästbok', 'guestbook');
 ?>
@@ -109,37 +89,22 @@ admin_page_start('Gästbok', 'guestbook');
     </form>
     <?php endif; ?>
 
-    <nav class="ranges" aria-label="Filter">
-        <?php foreach ($filters as $key => $f):
-            $n = array_sum(array_intersect_key($counts, array_flip($f['statuses'])));
-        ?>
-            <a href="?visa=<?= h(rawurlencode($key)) ?>"<?= $key === $filter ? ' class="active" aria-current="page"' : '' ?>><?= h($f['label']) ?><span class="count"><?= $n ?></span></a>
-        <?php endforeach; ?>
-        <a href="/gastbok.php" target="_blank" rel="noopener">Visa gästboken ↗</a>
-    </nav>
-
-    <?php if ($blocked): ?>
-        <p class="blocked">Blockerade inskick senaste 7 dagarna:
-            <?= h(implode(', ', array_map(fn($k, $n) => ($blocked_labels[$k] ?? $k) . ' ' . $n, array_keys($blocked), $blocked))) ?>
-        </p>
-    <?php endif; ?>
+    <?= admin_filter_nav($filters, $counts, $filter, '<a href="/gastbok.php" target="_blank" rel="noopener">Visa gästboken ↗</a>') ?>
+    <?= admin_blocked_summary($blocked, ['blocked:daily' => 'redan skrivit idag', 'blocked:rate' => 'dagstaket nått']) ?>
 
     <?php if (!$entries): ?>
         <div class="card"><p class="empty">Inga inlägg här.</p></div>
     <?php endif; ?>
 
     <div class="messages">
-    <?php foreach ($entries as $e):
-        $dt = (new DateTimeImmutable('@' . $e['created_at']))->setTimezone($tz);
-        $when = $dt->format('j') . ' ' . $months[(int) $dt->format('n') - 1] . ' ' . $dt->format('Y H:i');
-    ?>
+    <?php foreach ($entries as $e): ?>
         <article class="card">
             <div class="msg-head">
                 <div class="who">
                     <?= h($e['name'] ?? '') !== '' ? h($e['name']) : '<span class="company">Anonym</span>' ?>
                     <span class="status status-<?= h($e['status']) ?>"><?= h($e['status']) ?></span>
                 </div>
-                <time datetime="<?= h($dt->format('c')) ?>"><?= h($when) ?></time>
+                <?= admin_time((int) $e['created_at']) ?>
             </div>
             <?php if ($e['website']): ?>
                 <div class="msg-contact">Hemsida: <span class="url"><?= h($e['website']) ?></span></div>
@@ -149,16 +114,12 @@ admin_page_start('Gästbok', 'guestbook');
             <div class="msg-actions">
                 <?php foreach ($actions as $status => $label) {
                     if ($status !== $e['status'] && ($status !== 'väntar' || $e['status'] !== 'väntar')) {
-                        echo gb_status_button($self, $e, $status, $label);
+                        echo admin_post_button($self, 'status', ['id' => $e['id'], 'status' => $status], $label,
+                                               $status === 'godkänd' ? 'primary' : '');
                     }
                 } ?>
                 <span class="spacer"></span>
-                <form method="post" action="<?= h($self) ?>" onsubmit="return confirm('Radera inlägget permanent?')">
-                    <input type="hidden" name="csrf" value="<?= h(auth_csrf_token()) ?>">
-                    <input type="hidden" name="action" value="delete">
-                    <input type="hidden" name="id" value="<?= (int) $e['id'] ?>">
-                    <button class="danger" type="submit">Radera</button>
-                </form>
+                <?= admin_post_button($self, 'delete', ['id' => $e['id']], 'Radera', 'danger', 'Radera inlägget permanent?') ?>
             </div>
         </article>
     <?php endforeach; ?>

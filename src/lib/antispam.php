@@ -7,6 +7,8 @@
 // form means nothing to another.
 
 require_once __DIR__ . '/altcha.php';
+require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/site.php';
 
 const ANTISPAM_MIN_SECONDS = 3;
 const ANTISPAM_SUSPICIOUS_SECONDS = 8;
@@ -42,23 +44,14 @@ function antispam_token_age(string $form, string $token): ?int {
     return ($age < 0 || $age > ANTISPAM_TOKEN_TTL) ? null : $age;
 }
 
-// Opens a SQLite database in the data volume and creates its tables.
-function antispam_open_db(string $path, string $schema): PDO {
-    $db = new PDO('sqlite:' . $path, null, null, [
-        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-    ]);
-    $db->exec('PRAGMA busy_timeout = 2000');
-    $db->exec('PRAGMA journal_mode = WAL');
-    $db->exec('PRAGMA synchronous = NORMAL');
-    $db->exec($schema . '
-        CREATE TABLE IF NOT EXISTS altcha_used (
-            signature TEXT PRIMARY KEY,
-            expires   INTEGER NOT NULL
-        );
-    ');
-    return $db;
-}
+// Table for antispam_claim_altcha(). Add it to the schema of every database
+// that stores form submissions.
+const ANTISPAM_SCHEMA = '
+    CREATE TABLE IF NOT EXISTS altcha_used (
+        signature TEXT PRIMARY KEY,
+        expires   INTEGER NOT NULL
+    );
+';
 
 // Records a solved ALTCHA challenge; false if it was already used. Call inside
 // the transaction that stores the submission.
@@ -67,18 +60,6 @@ function antispam_claim_altcha(PDO $db, string $signature): bool {
     $used = $db->prepare('INSERT OR IGNORE INTO altcha_used (signature, expires) VALUES (?, ?)');
     $used->execute([$signature, time() + ALTCHA_TTL]);
     return $used->rowCount() === 1;
-}
-
-// Normalizes user input: strips control characters and, for single-line
-// fields, collapses whitespace.
-function antispam_clean(mixed $value, bool $multiline = false): string {
-    $value = is_string($value) && mb_check_encoding($value, 'UTF-8') ? $value : '';
-    $value = str_replace(["\r\n", "\r"], "\n", $value);
-    $value = preg_replace($multiline ? '/[^\P{C}\n]/u' : '/\p{C}/u', '', $value) ?? '';
-    if (!$multiline) {
-        $value = preg_replace('/\s+/u', ' ', $value);
-    }
-    return trim($value);
 }
 
 // Reasons a submission that passed every check still looks like spam.

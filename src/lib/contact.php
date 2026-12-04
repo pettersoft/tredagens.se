@@ -17,7 +17,7 @@ const CONTACT_FIELDS = ['name', 'phone', 'email', 'company', 'message'];
 
 function contact_db(): PDO {
     static $db = null;
-    return $db ??= antispam_open_db(getenv('CONTACT_DB_PATH') ?: '/var/www/data/contact.db', "
+    return $db ??= db_open(getenv('CONTACT_DB_PATH') ?: '/var/www/data/contact.db', ANTISPAM_SCHEMA . "
         CREATE TABLE IF NOT EXISTS contact_messages (
             id         INTEGER PRIMARY KEY,
             created_at INTEGER NOT NULL,
@@ -49,7 +49,7 @@ function contact_form_token(): string {
 function contact_validate(array $input): array {
     $v = [];
     foreach (CONTACT_FIELDS as $field) {
-        $v[$field] = antispam_clean($input[$field] ?? '', $field === 'message');
+        $v[$field] = text_clean($input[$field] ?? '', $field === 'message');
     }
 
     $errors = [];
