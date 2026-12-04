@@ -1,6 +1,9 @@
 <?php
 // Shared page chrome for the admin pages. Not served directly (see site.conf).
 
+require_once __DIR__ . '/../lib/contact.php';
+require_once __DIR__ . '/../lib/guestbook.php';
+
 function h(string $s): string {
     return htmlspecialchars($s, ENT_QUOTES);
 }
@@ -26,6 +29,7 @@ function admin_page_start(string $title, ?string $active = null): void {
 <main>
 <?php if ($active !== null):
     $unread = contact_unread_count();
+    $pending = guestbook_pending_count();
     $tab = fn(string $href, string $label, string $key, string $extra = '') =>
         '<a href="' . $href . '"' . ($key === $active ? ' class="active" aria-current="page"' : '') . '>' . h($label) . $extra . '</a>';
 ?>
@@ -36,6 +40,8 @@ function admin_page_start(string $title, ?string $active = null): void {
                 <?= $tab('/admin/', 'Statistik', 'stats') ?>
                 <?= $tab('/admin/meddelanden.php', 'Meddelanden', 'messages',
                         $unread ? '<span class="badge" title="Nya eller misstänkta">' . $unread . '</span>' : '') ?>
+                <?= $tab('/admin/gastbok.php', 'Gästbok', 'guestbook',
+                        $pending ? '<span class="badge" title="Väntar på granskning">' . $pending . '</span>' : '') ?>
             </nav>
         </div>
         <form method="post" action="/admin/">

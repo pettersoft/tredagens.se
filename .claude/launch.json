@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "tredagens-dev",
+      "runtimeExecutable": "podman",
+      "runtimeArgs": ["compose", "up", "--build"],
+      "port": 8090
+    }
+  ]
+}

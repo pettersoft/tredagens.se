@@ -1,17 +1,12 @@
 <?php
-// Contact form: validation, bot protection, rate limiting and storage.
-//
-// Layers, cheapest first: honeypot field, signed form token (CSRF + minimum
-// fill time), per-client and global rate limits, ALTCHA proof-of-work. What
-// gets through is stored; messages that still look odd are stored with status
-// "misstänkt" so a human decides.
+// Contact form: validation, rate limiting and storage. Bot protection lives in
+// antispam.php. What gets through is stored; messages that still look odd are
+// stored with status "misstänkt" so a human decides.
 
-require_once __DIR__ . '/altcha.php';
+require_once __DIR__ . '/antispam.php';
 
+const CONTACT_FORM = 'contact';
 const CONTACT_STATUSES = ['ny', 'misstänkt', 'äkta', 'hanterad', 'spam'];
-const CONTACT_MIN_SECONDS = 3;
-const CONTACT_SUSPICIOUS_SECONDS = 8;
-const CONTACT_TOKEN_TTL = 2 * 3600;
 const CONTACT_LIMITS = [
     // [window seconds, max stored messages per client]
     [10 * 60, 3],
@@ -22,18 +17,7 @@ const CONTACT_FIELDS = ['name', 'phone', 'email', 'company', 'message'];
 
 function contact_db(): PDO {
     static $db = null;
-    if ($db !== null) {
-        return $db;
-    }
-    $path = getenv('CONTACT_DB_PATH') ?: '/var/www/data/contact.db';
-    $db = new PDO('sqlite:' . $path, null, null, [
-        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-    ]);
-    $db->exec('PRAGMA busy_timeout = 2000');
-    $db->exec('PRAGMA journal_mode = WAL');
-    $db->exec('PRAGMA synchronous = NORMAL');
-    $db->exec("
+    return $db ??= antispam_open_db(getenv('CONTACT_DB_PATH') ?: '/var/www/data/contact.db', "
         CREATE TABLE IF NOT EXISTS contact_messages (
             id         INTEGER PRIMARY KEY,
             created_at INTEGER NOT NULL,
@@ -54,63 +38,18 @@ function contact_db(): PDO {
             kind   TEXT    NOT NULL
         );
         CREATE INDEX IF NOT EXISTS contact_events_ts ON contact_events(ts);
-        CREATE TABLE IF NOT EXISTS altcha_used (
-            signature TEXT PRIMARY KEY,
-            expires   INTEGER NOT NULL
-        );
     ");
-    return $db;
-}
-
-function contact_configured(): bool {
-    return strlen(getenv('CONTACT_SECRET') ?: '') >= 32;
-}
-
-function contact_form_key(): string {
-    return hash_hmac('sha256', 'contact-form', getenv('CONTACT_SECRET') ?: '');
-}
-
-// Identifies a client for rate limiting for up to a day without storing the IP.
-function contact_client(): string {
-    return substr(hash_hmac('sha256', $_SERVER['REMOTE_ADDR'] ?? '', contact_form_key()), 0, 16);
 }
 
 function contact_form_token(): string {
-    $ts = (string) time();
-    return $ts . '.' . hash_hmac('sha256', $ts, contact_form_key());
-}
-
-// Seconds since the form was rendered, or null if the token is invalid.
-function contact_token_age(string $token): ?int {
-    if (!preg_match('/^(\d{1,12})\.([0-9a-f]{64})$/', $token, $m)) {
-        return null;
-    }
-    if (!hash_equals(hash_hmac('sha256', $m[1], contact_form_key()), $m[2])) {
-        return null;
-    }
-    $age = time() - (int) $m[1];
-    return ($age < 0 || $age > CONTACT_TOKEN_TTL) ? null : $age;
-}
-
-function contact_clean(string $value, bool $multiline = false): string {
-    $value = str_replace(["\r\n", "\r"], "\n", $value);
-    // Strip control characters (keep newlines in the message).
-    $value = preg_replace($multiline ? '/[^\P{C}\n]/u' : '/\p{C}/u', '', $value) ?? '';
-    if (!$multiline) {
-        $value = preg_replace('/\s+/u', ' ', $value);
-    }
-    return trim($value);
+    return antispam_token(CONTACT_FORM);
 }
 
 // Returns [cleaned values, errors keyed by field].
 function contact_validate(array $input): array {
     $v = [];
     foreach (CONTACT_FIELDS as $field) {
-        $raw = is_string($input[$field] ?? null) ? $input[$field] : '';
-        if (!mb_check_encoding($raw, 'UTF-8')) {
-            $raw = '';
-        }
-        $v[$field] = contact_clean($raw, $field === 'message');
+        $v[$field] = antispam_clean($input[$field] ?? '', $field === 'message');
     }
 
     $errors = [];
@@ -144,27 +83,12 @@ function contact_validate(array $input): array {
     return [$v, $errors];
 }
 
-// Reasons a message that passed every check still looks like spam.
 function contact_flags(PDO $db, array $v, int $age): array {
-    $flags = [];
-    $text = $v['name'] . ' ' . $v['company'] . ' ' . $v['message'];
-    $links = preg_match_all('~https?://|www\.|\[url~i', $text);
-    if ($links > 0) {
-        $flags[] = $links > 1 ? "{$links} länkar" : 'länk';
-    }
-    if (preg_match('/[\p{Cyrillic}\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}\p{Arabic}\p{Thai}]/u', $text)) {
-        $flags[] = 'främmande skrift';
-    }
-    if ($age < CONTACT_SUSPICIOUS_SECONDS) {
-        $flags[] = "ifyllt på {$age} s";
-    }
+    $flags = antispam_text_flags($v['name'] . ' ' . $v['company'] . ' ' . $v['message'], $v['name'] . ' ' . $v['message'], $age);
     $dup = $db->prepare('SELECT COUNT(*) FROM contact_messages WHERE message = ? AND created_at > ?');
     $dup->execute([$v['message'], time() - 30 * 86400]);
     if ((int) $dup->fetchColumn() > 0) {
         $flags[] = 'samma text som tidigare';
-    }
-    if ($v['name'] !== '' && $v['name'] === mb_strtoupper($v['name']) && $v['message'] === mb_strtoupper($v['message'])) {
-        $flags[] = 'bara versaler';
     }
     return $flags;
 }
@@ -199,13 +123,13 @@ function contact_handle(array $post): array {
     }
     $fail = fn(array $errors) => ['ok' => false, 'values' => $values, 'errors' => $errors];
 
-    if (!contact_configured()) {
+    if (!antispam_configured()) {
         return $fail(['form' => 'Formuläret fungerar inte just nu. Mejla eller ring oss i stället.']);
     }
 
     try {
         $db = contact_db();
-        $client = contact_client();
+        $client = antispam_client(CONTACT_FORM);
 
         // Bots that fill every field get a fake success and nothing is stored.
         if (trim((string) ($post['website'] ?? '')) !== '') {
@@ -213,12 +137,12 @@ function contact_handle(array $post): array {
             return ['ok' => true];
         }
 
-        $age = contact_token_age((string) ($post['token'] ?? ''));
+        $age = antispam_token_age(CONTACT_FORM, (string) ($post['token'] ?? ''));
         if ($age === null) {
             contact_log_event($db, $client, 'blocked:token');
             return $fail(['form' => 'Formuläret hann bli för gammalt. Försök igen.']);
         }
-        if ($age < CONTACT_MIN_SECONDS) {
+        if ($age < ANTISPAM_MIN_SECONDS) {
             contact_log_event($db, $client, 'blocked:fast');
             return $fail(['form' => 'Det gick lite för snabbt. Vänta ett par sekunder och skicka igen.']);
         }
@@ -240,10 +164,7 @@ function contact_handle(array $post): array {
         }
 
         $db->beginTransaction();
-        $db->prepare('DELETE FROM altcha_used WHERE expires < ?')->execute([time()]);
-        $used = $db->prepare('INSERT OR IGNORE INTO altcha_used (signature, expires) VALUES (?, ?)');
-        $used->execute([$signature, time() + ALTCHA_TTL]);
-        if ($used->rowCount() === 0) {
+        if (!antispam_claim_altcha($db, $signature)) {
             $db->rollBack();
             contact_log_event($db, $client, 'blocked:replay');
             return $fail(['captcha' => 'Bekräfta att du inte är en robot.']);

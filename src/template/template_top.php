@@ -75,7 +75,7 @@ $schema = $schema ?? [
     
     <!-- Vår css --> 
     <!-- Bump ?v= when main.css changes; /static is cached for 30 days. -->
-    <link rel="stylesheet" href="/static/css/main.css?v=2">
+    <link rel="stylesheet" href="/static/css/main.css?v=5">
     <link rel="stylesheet" href="/static/css/typography.css">
     <!-- Jultema: ta bort raden efter jul -->
     <link rel="stylesheet" href="/static/css/jul.css">

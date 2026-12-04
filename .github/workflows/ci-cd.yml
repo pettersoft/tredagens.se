@@ -53,6 +53,15 @@ jobs:
           sleep 4
           curl -s -d "token=$token" -d name=Test -d phone=0701234567 -d 'message=Hej, vill boka er' \
             http://localhost:8080/boka.php | grep -q 'inte är en robot'
+          # Guestbook: in the menu, rejects a post without captcha, accepts one
+          # with a solved captcha, then refuses a second post the same day.
+          curl -s http://localhost:8080/ | grep -q 'href="/gastbok.php"'
+          gb() { curl -s http://localhost:8080/gastbok.php | grep -o 'name="token" value="[^"]*"' | cut -d'"' -f4; }
+          solve() { docker exec smoke php -r '$c=json_decode(file_get_contents("http://localhost:8080/altcha-challenge.php"),true); $p=$c["parameters"]; for($i=0;;$i++){ $k=hash("sha256",hex2bin($p["salt"]).hex2bin($p["nonce"]).pack("N",$i)); if(str_starts_with($k,$p["keyPrefix"])) break; } echo base64_encode(json_encode(["challenge"=>$c,"solution"=>["counter"=>$i,"derivedKey"=>$k]]));'; }
+          t1=$(gb); t2=$(gb); t3=$(gb); p1=$(solve); p2=$(solve); sleep 4
+          curl -s -d "token=$t1" -d 'message=Hej fran CI' http://localhost:8080/gastbok.php | grep -q 'inte är en robot'
+          [ "$(curl -s -o /dev/null -w '%{http_code}' -d "token=$t2" --data-urlencode "altcha=$p1" -d 'message=Hej fran CI' -d website=example.se http://localhost:8080/gastbok.php)" = 303 ]
+          curl -s -d "token=$t3" --data-urlencode "altcha=$p2" -d 'message=Igen samma dag' http://localhost:8080/gastbok.php | grep -q 'redan skrivit i gästboken idag'
           curl -s http://localhost:8080/ | grep -q '"https://tredagens.se/static/img/bg3-16x9.JPG"'
 
       - name: Container logs

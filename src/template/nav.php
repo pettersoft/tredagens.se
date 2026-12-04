@@ -1,6 +1,6 @@
 <?php
 // Set $current_page before including this file.
-// Values: 'start' | 'boka' | 'om-oss' | 'musik'
+// Values: 'start' | 'boka' | 'om-oss' | 'musik' | 'gastbok'
 $current_page = $current_page ?? '';
 
 function nav_item(string $href, string $label, string $page, string $current): string {
@@ -16,5 +16,6 @@ function nav_item(string $href, string $label, string $page, string $current): s
         <?= nav_item('/boka.php', 'Boka', 'boka', $current_page) ?>
         <?= nav_item('/om-oss.php', 'Om oss', 'om-oss', $current_page) ?>
         <?= nav_item('/vår-musik.php', 'Vår musik', 'musik', $current_page) ?>
+        <?= nav_item('/gastbok.php', 'Gästbok', 'gastbok', $current_page) ?>
     </ul>
 </nav>

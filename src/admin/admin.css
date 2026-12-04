@@ -89,3 +89,18 @@ button { font: inherit; cursor: pointer; border-radius: 8px; }
 .status-hanterad { color: var(--muted); }
 .status-spam { color: var(--danger); }
 .blocked { color: var(--muted); font-size: 13px; margin: -6px 0 16px; }
+
+/* Guestbook */
+.status-väntar { color: var(--accent); }
+.status-godkänd { color: var(--ok); }
+.status-avvisad { color: var(--danger); }
+.msg-actions button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.msg-actions button.primary:hover { opacity: .9; background: var(--accent); }
+.msg-contact .url { font-family: ui-monospace, Consolas, monospace; word-break: break-all; }
+.setting { display: flex; align-items: center; justify-content: space-between; gap: 16px;
+           margin-bottom: 16px; flex-wrap: wrap; }
+.setting-on { box-shadow: inset 4px 0 0 var(--ok); }
+.setting-title { font-weight: 550; }
+.setting-on .setting-title strong { color: var(--ok); }
+.setting-help { color: var(--muted); font-size: 13px; max-width: 60ch; }
+.primary-btn { background: var(--accent); border: 0; color: #fff; padding: 6px 14px; font-weight: 600; }

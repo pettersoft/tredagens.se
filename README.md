@@ -51,7 +51,28 @@ Skydd mot bottar:
   Det gäller till exempel meddelanden med länkar, främmande skrift, samma text som tidigare
   eller som fyllts i mycket snabbt.
 
-Formuläret kräver `CONTACT_SECRET` i `.env` på servern. Den ska vara minst 32 tecken och kan skapas med:
+Skyddet mot bottar (honeypot, token och ALTCHA) finns i `src/lib/antispam.php` och används
+av både kontaktformuläret och gästboken.
+
+## Gästbok
+
+`/gastbok.php` (länkad i huvudmenyn) tar emot inlägg med frivilligt namn (annars visas
+"Anonym"), frivillig hemsida och ett meddelande. Inlägg sparas i `/var/www/data/guestbook.db`
+och visas först när de godkänts på `/admin/gastbok.php`, med nyaste överst och 10 per sida. Formuläret ligger under inläggen.
+
+- Samma skydd mot bottar som kontaktformuläret. Honeypot-fältet heter `hp_field`, inte `website`,
+  så att webbläsarens autofyll inte fyller i det med hemsidan.
+- Ett inlägg per IP-adress och kalenderdygn (svensk tid), och högst 30 inlägg per dygn totalt.
+  IP-adressen sparas som en HMAC, inte i klartext.
+- Hemsidan måste vara en `http(s)`-adress och visas som en länk på namnet med `rel="nofollow ugc"`.
+  Länkar i själva meddelandet visas som vanlig text.
+- Avvisade inlägg raderas automatiskt efter 30 dagar. Godkända ligger kvar tills de raderas.
+- **Automatiskt godkännande** slås på och av med en knapp på `/admin/gastbok.php` (av som standard).
+  När det är på publiceras inlägg direkt, utom de som flaggas som misstänkta (länkar, främmande
+  skrift, samma text som tidigare, bara versaler eller ifyllt på under 8 sekunder). De väntar ändå
+  på granskning. Inställningen sparas i `guestbook.db` och gäller direkt, utan omstart.
+
+Både kontaktformuläret och gästboken kräver `CONTACT_SECRET` i `.env` på servern. Den ska vara minst 32 tecken och kan skapas med:
 
 ```sh
 openssl rand -hex 32

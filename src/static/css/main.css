@@ -424,3 +424,106 @@ altcha-widget {
     --altcha-border-radius: 8px;
     --altcha-max-width: 320px;
 }
+
+/* Guestbook (gastbok.php) */
+.gb-entries {
+    list-style: none;
+    margin: 1rem 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.gb-entry {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 10px;
+    padding: 1rem 1.25rem;
+}
+
+.gb-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.5rem;
+}
+
+.gb-name {
+    font-weight: 700;
+    color: #ffd;
+}
+
+a.gb-name {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.gb-anon {
+    font-style: italic;
+    opacity: 0.85;
+}
+
+.gb-meta time {
+    font-size: 0.85rem;
+    opacity: 0.75;
+}
+
+.content .gb-message {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.gb-empty {
+    opacity: 0.8;
+}
+
+.gb-pages {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    margin-top: 1.5rem;
+}
+
+.gb-pages a {
+    color: #ffd;
+}
+
+.content .gb-jump a,
+.gb-empty a {
+    color: #ffd;
+}
+
+/* Desktop/tablet menu: always one row. The buttons share the row equally and
+   shrink with the window instead of wrapping (phones use the hamburger menu). */
+@media (min-width: 641px) {
+    header .header-wrapper {
+        width: min(1240px, calc(100% - 2rem));
+    }
+
+    header nav {
+        width: 100%;
+    }
+
+    header nav ul {
+        flex-wrap: nowrap;
+        max-width: 1160px;
+        margin: 0 auto;
+    }
+
+    header nav li {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    header nav li a {
+        width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+        padding: 0.75rem clamp(0.4rem, 1vw, 1.25rem);
+        white-space: nowrap;
+    }
+}
